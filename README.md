@@ -1,6 +1,7 @@
 # AI LLM Agents Deployment Platform on AWS
 
 [![CI](https://github.com/rishirajbansal/ai-llm-agents-deployment-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/rishirajbansal/ai-llm-agents-deployment-platform/actions/workflows/ci.yml)
+[![Infra plan](https://github.com/rishirajbansal/ai-llm-agents-deployment-platform/actions/workflows/infra.yml/badge.svg)](https://github.com/rishirajbansal/ai-llm-agents-deployment-platform/actions/workflows/infra.yml)
 [![Docs](https://github.com/rishirajbansal/ai-llm-agents-deployment-platform/actions/workflows/docs.yml/badge.svg)](https://rishirajbansal.github.io/ai-llm-agents-deployment-platform/)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
