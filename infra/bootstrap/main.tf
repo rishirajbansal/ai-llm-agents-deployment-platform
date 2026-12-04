@@ -50,6 +50,18 @@ variable "github_repository" {
   }
 }
 
+variable "github_owner_id" {
+  description = "Numeric GitHub owner (user or organization) ID. With github_repository_id, the roles trust only the immutable subject format; unset, they accept the name-based and the immutable format. gh api /repos/<owner>/<repo> --jq .owner.id"
+  type        = string
+  default     = null
+}
+
+variable "github_repository_id" {
+  description = "Numeric GitHub repository ID (gh api /repos/<owner>/<repo> --jq .id). See github_owner_id."
+  type        = string
+  default     = null
+}
+
 variable "environments" {
   description = "Environments deployed from this account."
   type        = list(string)
@@ -82,6 +94,21 @@ locals {
   oidc_host = "token.actions.githubusercontent.com"
   oidc_arn  = var.create_oidc_provider ? aws_iam_openid_connect_provider.github[0].arn : data.aws_iam_openid_connect_provider.github[0].arn
   repo      = var.github_repository
+  owner     = split("/", var.github_repository)[0]
+  repo_name = split("/", var.github_repository)[1]
+
+  # GitHub OIDC subject prefixes. Repositories created, renamed or transferred after mid-July 2026 get the
+  # immutable format "repo:<owner>@<owner_id>/<repo>@<repo_id>:..."; older ones keep "repo:<owner>/<repo>:...".
+  # With both IDs set only the exact immutable prefix is trusted; otherwise both formats are, for this owner
+  # name and repository name only.
+  pinned = var.github_owner_id != null && var.github_repository_id != null
+
+  subject_prefixes = local.pinned ? [
+    "repo:${local.owner}@${var.github_owner_id}/${local.repo_name}@${var.github_repository_id}",
+    ] : [
+    "repo:${local.repo}",
+    "repo:${local.owner}@*/${local.repo_name}@*",
+  ]
 }
 
 ################################################################################
@@ -199,7 +226,7 @@ data "aws_iam_policy_document" "plan_trust" {
     condition {
       test     = "StringLike"
       variable = "${local.oidc_host}:sub"
-      values   = ["repo:${local.repo}:pull_request", "repo:${local.repo}:ref:refs/heads/main"]
+      values   = flatten([for p in local.subject_prefixes : ["${p}:pull_request", "${p}:ref:refs/heads/main"]])
     }
   }
 }
@@ -220,9 +247,9 @@ data "aws_iam_policy_document" "deploy_trust" {
       values   = ["sts.amazonaws.com"]
     }
     condition {
-      test     = "StringEquals"
+      test     = "StringLike" # the immutable format's IDs are matched by "@*" when they aren't pinned
       variable = "${local.oidc_host}:sub"
-      values   = ["repo:${local.repo}:environment:${each.key}"]
+      values   = [for p in local.subject_prefixes : "${p}:environment:${each.key}"]
     }
   }
 }
