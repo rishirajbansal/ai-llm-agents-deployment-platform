@@ -1,0 +1,11 @@
+AI LLM Agents Deployment Platform on AWS
+Copyright 2026 Rishi Raj Bansal
+
+This product includes software developed by Rishi Raj Bansal
+(https://github.com/rishirajbansal/ai-llm-agents-deployment-platform).
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Third-party components, container images and AI models used by this project (for example LiteLLM, LangGraph,
+vLLM, the OpenTelemetry Collector, Gemma, Nova and Qwen) are not included in this repository. They are
+downloaded at build or run time and remain under their own licenses and terms.
