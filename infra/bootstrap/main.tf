@@ -101,14 +101,9 @@ locals {
   # immutable format "repo:<owner>@<owner_id>/<repo>@<repo_id>:..."; older ones keep "repo:<owner>/<repo>:...".
   # With both IDs set only the exact immutable prefix is trusted; otherwise both formats are, for this owner
   # name and repository name only.
-  pinned = var.github_owner_id != null && var.github_repository_id != null
-
-  subject_prefixes = local.pinned ? [
-    "repo:${local.owner}@${var.github_owner_id}/${local.repo_name}@${var.github_repository_id}",
-    ] : [
-    "repo:${local.repo}",
-    "repo:${local.owner}@*/${local.repo_name}@*",
-  ]
+  pinned           = var.github_owner_id != null && var.github_repository_id != null
+  immutable_prefix = "repo:${local.owner}@${coalesce(var.github_owner_id, "*")}/${local.repo_name}@${coalesce(var.github_repository_id, "*")}"
+  subject_prefixes = local.pinned ? [local.immutable_prefix] : ["repo:${local.repo}", local.immutable_prefix]
 }
 
 ################################################################################

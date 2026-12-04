@@ -50,8 +50,9 @@ resource "aws_elasticache_replication_group" "this" {
   automatic_failover_enabled = local.failover
   multi_az_enabled           = local.failover
 
+  # kms_key_id null = the ElastiCache default key
   at_rest_encryption_enabled = true
-  kms_key_id                 = var.kms_key_arn # null = the ElastiCache default key
+  kms_key_id                 = var.kms_key_arn
   transit_encryption_enabled = true # clients must use TLS (rediss://, ssl: true)
   auth_token                 = var.auth_token
 
