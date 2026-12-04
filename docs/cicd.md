@@ -4,26 +4,26 @@ Prompts, the LiteLLM routing config, the agent's tools and the infrastructure al
 they all go through one pipeline: **nothing reaches production without passing the eval gate in dev.**
 
 ```
-pull request ──> ci.yml      tests · ruff · docs build · terraform fmt/validate/tflint · Trivy (IaC + images) · gitleaks
-             └─> infra.yml   terraform plan dev + prod (read-only roles) -> one PR comment, updated on each push
+pull request ───> ci.yml      tests · ruff · docs build · terraform fmt/validate/tflint · Trivy (IaC + images) · gitleaks
+              └─> infra.yml   terraform plan dev + prod (read-only roles) -> one PR comment, updated on each push
 
-merge to main ─> deploy.yml  build images once (tag = git SHA) -> deploy dev -> EVAL GATE -> approval -> prod
-                                                                   │                         (blue/green,
-                                                                   │                          alarm rollback)
-                                                                   └─ agent evals + red team vs evals/baseline.json
-nightly ───────> nightly.yml drift (refresh-only plan -> issue) · full evals + red team · cost report
-docs on main ──> docs.yml    mkdocs build --strict -> GitHub Pages
+push to master ─> deploy.yml  build images once (tag = git SHA) -> deploy dev -> EVAL GATE -> approval -> prod
+                                                                    │                         (blue/green,
+                                                                    │                          alarm rollback)
+                                                                    └─ agent evals + red team vs evals/baseline.json
+nightly ────────> nightly.yml drift (refresh-only plan -> issue) · full evals + red team · cost report
+docs on master ─> docs.yml    mkdocs build --strict -> GitHub Pages
 ```
 
 ## The workflows
 
 | Workflow | Runs on | AWS access | What it does |
 |---|---|---|---|
-| `ci.yml` | every PR, push to main | none | ruff; pytest for API, gateway, agent, ingestion, tools, evals, gate; `mkdocs build --strict` (broken links, anchors or nav entries fail); `terraform fmt`, `validate`, `tflint`; Trivy scan of the Terraform (SARIF to Code scanning) and of every image; gitleaks over the whole history |
+| `ci.yml` | every PR, push to master | none | ruff; pytest for API, gateway, agent, ingestion, tools, evals, gate; `mkdocs build --strict` (broken links, anchors or nav entries fail); `terraform fmt`, `validate`, `tflint`; Trivy scan of the Terraform (SARIF to Code scanning) and of every image; gitleaks over the whole history |
 | `infra.yml` | PRs touching `infra/`, `gateway/config.yaml`, `tenants.yaml` | `llm-gh-<env>-plan` (read-only) | `terraform plan` for dev and prod with the image tags each runs today, as one PR comment per environment |
-| `deploy.yml` | merge to main; manual | `llm-gh-<env>-deploy`, only from the GitHub environment of the same name | build + push 4 images tagged with the SHA (agent arm64), apply dev, tenants + KB upload, eval gate, then (after a reviewer approves the `prod` environment) copy the same images to prod and apply with blue/green |
+| `deploy.yml` | merge to master; manual | `llm-gh-<env>-deploy`, only from the GitHub environment of the same name | build + push 4 images tagged with the SHA (agent arm64), apply dev, tenants + KB upload, eval gate, then (after a reviewer approves the `prod` environment) copy the same images to prod and apply with blue/green |
 | `nightly.yml` | 02:07 IST; manual | plan role (drift), dev deploy role (evals) | drift check per environment (opens/updates an issue labelled `drift`), full evals with the LLM judge, red team, 1-day cost report |
-| `docs.yml` | push to main touching `docs/` or `mkdocs.yml`; manual | none (GitHub Pages token only) | builds the documentation site in strict mode and publishes it to GitHub Pages, including the architecture explorer. One-time setup: Settings → Pages → Source: **GitHub Actions** |
+| `docs.yml` | push to master touching `docs/` or `mkdocs.yml`; manual | none (GitHub Pages token only) | builds the documentation site in strict mode and publishes it to GitHub Pages, including the architecture explorer. One-time setup: Settings → Pages → Source: **GitHub Actions** |
 
 ## The eval gate (`evals/gate.py`)
 
@@ -57,7 +57,7 @@ also with the circuit breaker and the alarms.
    `scripts/ci/promote_images.sh`).
 2. **Move your local state:** `make migrate-state ENV=dev` (and `ENV=prod` if you deployed it by hand).
 3. **GitHub → Settings → Environments:** create `dev` and `prod`; give `prod` a required reviewer and restrict
-   it to the `main` branch.
+   it to the `master` branch.
 4. **GitHub → Settings → Secrets and variables → Actions → Variables:**
 
    | Variable | Value |
@@ -71,7 +71,7 @@ also with the circuit breaker and the alarms.
    | `ENABLE_GPU_INFERENCE` | optional: `true` to deploy the vLLM tier from CI (default `false`) |
 
 No secrets are stored in GitHub: every AWS call uses a short-lived OIDC session, and a role can only be assumed
-by this repository (plan: any PR or main; deploy: only a job in the matching GitHub environment).
+by this repository (plan: any PR or master; deploy: only a job in the matching GitHub environment).
 
 ## Running it by hand
 

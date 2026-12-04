@@ -12,7 +12,7 @@ that before production, without storing AWS keys in GitHub.
 ## Decision
 - **State and identity (`infra/bootstrap`):** one S3 bucket (versioned, KMS, TLS only, S3-native locking) for
   every environment's state; GitHub's OIDC provider; per environment a read-only *plan* role (assumable by any
-  PR of this repository and by main) and a *deploy* role (assumable only by jobs in the GitHub environment of
+  PR of this repository and by master) and a *deploy* role (assumable only by jobs in the GitHub environment of
   the same name; prod's has a required reviewer). Deploy roles use AdministratorAccess: the platform manages
   IAM, KMS, VPC, RDS, Cognito, WAF and GuardDuty, and the boundary is *who* can assume the role.
 - **Four workflows:** `ci.yml` (no AWS), `infra.yml` (plans as PR comments), `deploy.yml` (the only writer),
@@ -33,7 +33,7 @@ that before production, without storing AWS keys in GitHub.
   works in prod and in CI.
 
 ## Consequences
-- A bad prompt or model change merged to main stops at the gate: dev shows it, prod never gets it.
+- A bad prompt or model change merged to master stops at the gate: dev shows it, prod never gets it.
 - The eval gate costs about $0.30 and ~10 minutes per merge, plus dev's running cost; `DEPLOY_ENABLED` switches
   the deploy pipeline off while dev is torn down.
 - PRs are not evaluated against a live agent (no per-PR environment); the gate runs after merge, before prod.

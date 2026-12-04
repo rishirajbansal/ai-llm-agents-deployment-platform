@@ -149,7 +149,7 @@ const byId = Object.fromEntries(D.comps.map(c => [c.id, c]));
 const edgeById = Object.fromEntries(D.edges.map(e => [e.id, e]));
 const flowById = Object.fromEntries(D.flows.map(f => [f.id, f]));
 const esc = s => String(s).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-const blob = p => D.repo + '/blob/main/' + p;
+const blob = p => D.repo + '/blob/master/' + p;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const svg = document.getElementById('fig');
 const panel = document.getElementById('panel');

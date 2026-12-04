@@ -1,11 +1,11 @@
 name: CI
 
-# Every pull request and every push to main. No AWS access: tests, lint, docs build, Terraform checks, security
+# Every pull request and every push to master. No AWS access: tests, lint, docs build, Terraform checks, security
 # scans and image builds. The eval gate against a deployed environment runs after merge, in deploy.yml.
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [master]
   workflow_dispatch:
 
 permissions:
