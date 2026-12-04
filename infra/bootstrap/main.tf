@@ -3,7 +3,7 @@
 #   - an S3 bucket for the Terraform state of every environment (versioned, encrypted, TLS only, S3-native locking)
 #   - the GitHub Actions OIDC identity provider: workflows get short-lived AWS credentials, no stored keys
 #   - per environment, two roles GitHub can assume:
-#       llm-gh-<env>-plan    read-only + state lock; any pull request and the main branch (plans, drift checks)
+#       llm-gh-<env>-plan    read-only + state lock; any pull request and the master branch (plans, drift checks)
 #       llm-gh-<env>-deploy  applies Terraform, pushes images, runs the eval gate; only jobs that run in the
 #                            GitHub environment <env> (prod: protected by a required reviewer)
 #
@@ -205,7 +205,7 @@ data "aws_iam_openid_connect_provider" "github" {
 # Roles per environment
 ################################################################################
 
-# plan: pull requests (any branch of this repository) and the main branch (scheduled drift checks)
+# plan: pull requests (any branch of this repository) and the master branch (scheduled drift checks)
 data "aws_iam_policy_document" "plan_trust" {
   statement {
     actions = ["sts:AssumeRoleWithWebIdentity"]
@@ -221,7 +221,7 @@ data "aws_iam_policy_document" "plan_trust" {
     condition {
       test     = "StringLike"
       variable = "${local.oidc_host}:sub"
-      values   = flatten([for p in local.subject_prefixes : ["${p}:pull_request", "${p}:ref:refs/heads/main"]])
+      values   = flatten([for p in local.subject_prefixes : ["${p}:pull_request", "${p}:ref:refs/heads/master"]])
     }
   }
 }

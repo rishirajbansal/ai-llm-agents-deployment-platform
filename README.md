@@ -392,7 +392,7 @@ the pipeline → promote to prod.
 flowchart LR
     PR["Pull request"] --> CI["ci.yml<br/>tests · lint · docs build<br/>terraform checks · Trivy · gitleaks"]
     PR --> PLAN["infra.yml<br/>terraform plan as PR comment"]
-    MAIN["Merge to main"] --> B["Build images once<br/>(tag = git SHA)"]
+    MAIN["Merge to master"] --> B["Build images once<br/>(tag = git SHA)"]
     B --> DEV["Deploy dev"] --> GATE{"Eval + red-team<br/>gate"}
     GATE -- pass --> APPROVE["Reviewer approves"] --> PROD["Prod: blue/green<br/>alarm rollback"]
     GATE -- fail --> STOP["Stop: no prod"]
@@ -402,11 +402,11 @@ flowchart LR
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| `ci.yml` | every pull request and push to main | 184 unit tests, ruff, strict docs build, Terraform fmt/validate/tflint, Trivy (IaC + images), gitleaks |
+| `ci.yml` | every pull request and push to master | 184 unit tests, ruff, strict docs build, Terraform fmt/validate/tflint, Trivy (IaC + images), gitleaks |
 | `infra.yml` | pull requests touching infrastructure or gateway config | Terraform plan for dev and prod with read-only roles, posted as a PR comment |
-| `deploy.yml` | merge to main, or manual | Build once → deploy dev → eval and red-team gate → approval → prod blue/green |
+| `deploy.yml` | merge to master, or manual | Build once → deploy dev → eval and red-team gate → approval → prod blue/green |
 | `nightly.yml` | 02:07 IST, or manual | Drift detection (opens an issue), full evals with an LLM judge, red team, cost report |
-| `docs.yml` | docs changes on main | Builds this documentation site and publishes it to GitHub Pages |
+| `docs.yml` | docs changes on master | Builds this documentation site and publishes it to GitHub Pages |
 
 No AWS keys are stored in GitHub. Setup and details: [CI/CD](docs/cicd.md).
 

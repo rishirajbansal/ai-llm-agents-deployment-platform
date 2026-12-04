@@ -1,6 +1,6 @@
 name: Deploy
 
-# Every merge to main:
+# Every merge to master:
 #   build -> deploy dev -> eval gate (agent evals + red team vs. the stored baseline) -> approval -> prod
 # Build once: every image is tagged with the short git SHA and pushed to dev's ECR; prod gets a copy of those
 # exact images (same digests), never a rebuild. Prompts, the LiteLLM routing config and the agent's tools are in
@@ -9,15 +9,15 @@ name: Deploy
 # Switches (Settings -> Secrets and variables -> Actions -> Variables):
 #   DEPLOY_ENABLED = true   run this workflow at all (dev costs money while it runs; leave unset to only build/test)
 #   PROD_ENABLED   = true   promote to prod after the gate (the GitHub environment "prod" asks a reviewer first)
-# Manual run (Actions -> Deploy -> Run workflow): any branch to dev + the gate; promote only from main.
+# Manual run (Actions -> Deploy -> Run workflow): any branch to dev + the gate; promote only from master.
 on:
   push:
-    branches: [main]
+    branches: [master]
     paths-ignore: ["docs/**", "**.md", "reports/**"]
   workflow_dispatch:
     inputs:
       promote:
-        description: Promote to prod after the gate (main only)
+        description: Promote to prod after the gate (master only)
         type: boolean
         default: false
       eval_cases:
@@ -131,7 +131,7 @@ jobs:
     name: Promote to prod (blue/green)
     needs: [build, eval-gate]
     if: >-
-      vars.PROD_ENABLED == 'true' && github.ref == 'refs/heads/main' &&
+      vars.PROD_ENABLED == 'true' && github.ref == 'refs/heads/master' &&
       (github.event_name == 'push' || inputs.promote)
     runs-on: ubuntu-latest
     environment: prod # required reviewer: the run waits here for an approval

@@ -18,7 +18,7 @@
 
 ```mermaid
 flowchart LR
-    M["Merge to main"] --> D["Deploy to dev"]
+    M["Merge to master"] --> D["Deploy to dev"]
     D --> E["Agent evals<br/>52 questions"]
     D --> R["Red team<br/>31 cases + global check"]
     E & R --> G{"Release gate<br/>evals/gate.py vs baseline.json"}

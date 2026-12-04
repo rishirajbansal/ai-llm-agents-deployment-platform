@@ -2,14 +2,14 @@ name: Docs
 
 # Publishes the documentation site (MkDocs Material, docs/ + mkdocs.yml) to GitHub Pages:
 #   https://<owner>.github.io/<repo>/   (the architecture explorer: .../architecture-explorer.html)
-# Runs when the docs change on main, or by hand. ci.yml already checks every pull request with the same
+# Runs when the docs change on master, or by hand. ci.yml already checks every pull request with the same
 # strict build, so a broken link never reaches this workflow.
 #
 # One-time setup: repository Settings -> Pages -> Build and deployment -> Source: "GitHub Actions".
 # Pages is free for public repositories; a private repository needs a paid GitHub plan.
 on:
   push:
-    branches: [main]
+    branches: [master]
     paths:
       - "docs/**"
       - "mkdocs.yml"
