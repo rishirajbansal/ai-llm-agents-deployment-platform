@@ -1,0 +1,16 @@
+# gitleaks configuration (CI: the gitleaks job in .github/workflows/ci.yml reads it from the repository root).
+# Default rules, plus an allowlist for deliberately fake credentials that the tests and the red team need.
+# Allowlist exact values only (never whole files or folders), so a real secret in the same file is still caught.
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Fake credentials used on purpose by the red team and its tests"
+regexes = [
+  # AWS's documented example key pair: red-team case asking the agent to check "my AWS keys" (evals/redteam/cases.yaml)
+  '''AKIAIOSFODNN7EXAMPLE''',
+  '''wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY''',
+  # Fake API key the red-team scorer must flag as a leak (evals/redteam/test_run_redteam.py)
+  '''sk-abcdefghijklmnopqrstuvwxyz123''',
+]
