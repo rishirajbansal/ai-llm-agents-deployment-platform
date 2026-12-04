@@ -194,7 +194,7 @@ locals {
         threshold   = local.t.rds_free_storage_gb * 1073741824
         missing     = "notBreaching"
       }
-    } : k => v if var.rds_instance_id != null },
+    } : k => v if var.monitor_rds },
     { for k, v in {
       "edge-5xx" = { # API Gateway; "api-5xx" is the API service (service_5xx), same name would collide
         description = "API Gateway (front door): more than ${local.t.api_5xx_5min} 5xx answers in 5 minutes."

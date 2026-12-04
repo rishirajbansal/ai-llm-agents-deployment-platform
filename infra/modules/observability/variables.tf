@@ -73,6 +73,12 @@ variable "rds_instance_id" {
   default     = null
 }
 
+variable "monitor_rds" {
+  description = "Alarm on Postgres CPU and free storage. A plain flag (not rds_instance_id != null) so the alarm set is known at plan time even before the database exists."
+  type        = bool
+  default     = true
+}
+
 variable "redis_cluster_id" {
   description = "ElastiCache cache cluster id (replication group id + \"-001\")."
   type        = string

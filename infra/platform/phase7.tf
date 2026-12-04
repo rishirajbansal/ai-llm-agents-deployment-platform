@@ -98,6 +98,7 @@ module "observability" {
     sort([for t in local.tool_names : "${local.mock_tools_name}-${replace(t, "_", "-")}"]), ["rag-ingest-${var.environment}"],
   ) : []
   rds_instance_id  = module.gateway_db.instance_id
+  monitor_rds      = true # the database is part of every environment
   redis_cluster_id = "${module.gateway_redis.replication_group_id}-001"
   api_gateway_id   = module.api_edge.api_id
   waf_web_acl_name = module.waf.web_acl_name
