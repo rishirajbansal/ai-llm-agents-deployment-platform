@@ -1,0 +1,161 @@
+name: Deploy
+
+# Every merge to main:
+#   build -> deploy dev -> eval gate (agent evals + red team vs. the stored baseline) -> approval -> prod
+# Build once: every image is tagged with the short git SHA and pushed to dev's ECR; prod gets a copy of those
+# exact images (same digests), never a rebuild. Prompts, the LiteLLM routing config and the agent's tools are in
+# this repository, so a prompt edit or a model swap goes through exactly the same gate as a code change.
+#
+# Switches (Settings -> Secrets and variables -> Actions -> Variables):
+#   DEPLOY_ENABLED = true   run this workflow at all (dev costs money while it runs; leave unset to only build/test)
+#   PROD_ENABLED   = true   promote to prod after the gate (the GitHub environment "prod" asks a reviewer first)
+# Manual run (Actions -> Deploy -> Run workflow): any branch to dev + the gate; promote only from main.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["docs/**", "**.md", "reports/**"]
+  workflow_dispatch:
+    inputs:
+      promote:
+        description: Promote to prod after the gate (main only)
+        type: boolean
+        default: false
+      eval_cases:
+        description: Eval cases (empty = all ~50; e.g. kb-01,ap-01 for a quick check)
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+  id-token: write # GitHub OIDC -> AWS
+
+env:
+  AWS_REGION: ${{ vars.AWS_REGION }}
+  REGION: ${{ vars.AWS_REGION }}
+  TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+  TF_IN_AUTOMATION: "true"
+  TF_VERSION: ${{ vars.TF_VERSION || '~1.16.0' }}
+  OTEL_VERSION: ${{ vars.OTEL_VERSION || 'v0.47.0' }}
+  TF_VAR_enable_gpu_inference: ${{ vars.ENABLE_GPU_INFERENCE || 'false' }}
+  TF_VAR_alarm_email: ${{ vars.ALARM_EMAIL || '' }}
+
+# One deployment at a time: two applies on the same state, or a promotion overtaking an older one, would be wrong.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build + push images (dev ECR)
+    if: vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    environment: dev
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: tag
+        run: echo "tag=$(git rev-parse --short=12 HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/aws-terraform
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_DEV }}
+          environment: dev
+          terraform-version: ${{ env.TF_VERSION }}
+          session-name: build
+      - uses: docker/setup-qemu-action@v3 # the agent image is arm64 (Fargate ARM64 and AgentCore)
+      - uses: docker/setup-buildx-action@v3
+      - name: ECR repositories (first deploy of an environment)
+        run: make ecr-repos ENV=dev
+      - name: Build + push (skips images already pushed for this commit)
+        run: ENV=dev TAG=${{ steps.tag.outputs.tag }} OTEL_VERSION=$OTEL_VERSION scripts/ci/build_images.sh
+
+  deploy-dev:
+    name: Deploy dev
+    needs: build
+    runs-on: ubuntu-latest
+    environment: dev
+    timeout-minutes: 90
+    env:
+      TAG: ${{ needs.build.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: ./.github/actions/aws-terraform
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_DEV }}
+          environment: dev
+          terraform-version: ${{ env.TF_VERSION }}
+          session-name: deploy-dev
+      - name: Deploy (all phases, images by tag), tenants, knowledge base
+        run: ENV=dev TAG=$TAG OTEL_VERSION=$OTEL_VERSION scripts/ci/deploy_env.sh
+      - name: Wait for the deployments (fails if one rolled back)
+        run: ENV=dev TAG=$TAG TIMEOUT_MIN=40 scripts/ci/wait_deployments.sh
+
+  eval-gate:
+    name: Eval gate (dev)
+    needs: [build, deploy-dev]
+    runs-on: ubuntu-latest
+    environment: dev
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install pyyaml boto3
+      - uses: ./.github/actions/aws-terraform
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_DEV }}
+          environment: dev
+          terraform-version: ${{ env.TF_VERSION }}
+          session-name: eval-gate
+      - name: Agent evals (~50 questions through API Gateway, as a temporary Cognito user)
+        run: ENV=dev ONLY="${{ inputs.eval_cases }}" scripts/run_evals.sh || true # the gate below decides
+      - name: Red team (~30 injection / exfiltration / authorization cases)
+        run: ENV=dev scripts/run_redteam.sh || true
+      - name: Gate (vs evals/baseline.json)
+        run: |
+          EV=$(ls -t reports/eval-*.json 2>/dev/null | head -1)
+          RT=$(ls -t reports/redteam-*.json 2>/dev/null | head -1)
+          python3 evals/gate.py ${EV:+--evals "$EV"} ${RT:+--redteam "$RT"}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eval-gate-${{ needs.build.outputs.tag }}
+          path: reports/
+          retention-days: 30
+
+  promote-prod:
+    name: Promote to prod (blue/green)
+    needs: [build, eval-gate]
+    if: >-
+      vars.PROD_ENABLED == 'true' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || inputs.promote)
+    runs-on: ubuntu-latest
+    environment: prod # required reviewer: the run waits here for an approval
+    timeout-minutes: 120
+    env:
+      TAG: ${{ needs.build.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: ./.github/actions/aws-terraform
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_PROD }}
+          environment: prod
+          terraform-version: ${{ env.TF_VERSION }}
+          session-name: promote-prod
+      - uses: docker/setup-buildx-action@v3
+      - name: Copy the tested images dev -> prod (same digests)
+        run: |
+          make ecr-repos ENV=prod
+          FROM_ENV=dev TO_ENV=prod TAG=$TAG FROM_ACCOUNT="${{ vars.DEV_ACCOUNT_ID }}" scripts/ci/promote_images.sh
+          make otel-image ENV=prod
+      - name: Deploy (all phases, images by tag), tenants, knowledge base
+        run: ENV=prod TAG=$TAG OTEL_VERSION=$OTEL_VERSION scripts/ci/deploy_env.sh
+      - name: Wait for blue/green (traffic shift + bake time; alarms roll back)
+        run: ENV=prod TAG=$TAG TIMEOUT_MIN=60 scripts/ci/wait_deployments.sh

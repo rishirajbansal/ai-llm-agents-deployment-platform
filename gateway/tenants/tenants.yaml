@@ -1,0 +1,55 @@
+# Tenants of the LiteLLM gateway. Each tenant = one LiteLLM team with its own budget and rate limits.
+# Each key = one virtual key for one of the tenant's apps or environments, with its own (smaller) limits.
+#
+# Apply with: make gateway-tenants ENV=dev   (runs tenants/provision_tenants.py inside a gateway task)
+# The script is idempotent: it creates what's missing, updates limits, never deletes. New keys are stored
+# once in Secrets Manager under <TENANT_SECRET_PREFIX><tenant>/<alias>; LiteLLM keeps only a hash.
+#
+# Limits:
+#   max_budget       USD per budget_duration (team = all keys combined; key = that key only)
+#   budget_duration  reset window: 1d, 7d, 30d, ...
+#   rpm_limit        requests per minute     tpm_limit  tokens per minute
+#   models           aliases the tenant/key may call (fast, smart, private)
+# Requests over a limit get HTTP 429 (rate limit) or 400 "Budget has been exceeded".
+
+defaults:
+  budget_duration: 30d
+  models: [fast, smart]
+
+tenants:
+  - id: acme                    # becomes the LiteLLM team_id and the cache namespace; lowercase, a-z0-9-
+    name: Acme Corp
+    max_budget: 50
+    rpm_limit: 120
+    tpm_limit: 200000
+    models: [fast, smart, private]   # acme-prod inherits all three
+    keys:
+      - alias: acme-prod        # must start with "<tenant id>-"
+        max_budget: 40
+        rpm_limit: 100
+      - alias: acme-staging
+        max_budget: 5
+        rpm_limit: 20
+        models: [fast]          # staging may only use the cheap model
+
+  - id: globex
+    name: Globex
+    max_budget: 10
+    rpm_limit: 30
+    tpm_limit: 50000
+    models: [fast]
+    keys:
+      - alias: globex-prod
+        max_budget: 10
+        rpm_limit: 30
+
+  - id: support                 # Phase 4: the LangGraph support agent (services/agent), Fargate and AgentCore
+    name: Support agent
+    max_budget: 20
+    rpm_limit: 60
+    tpm_limit: 200000
+    models: [agent, fast]
+    keys:
+      - alias: support-agent    # secret: <TENANT_SECRET_PREFIX>support/support-agent, read by the agent at startup
+        max_budget: 20
+        rpm_limit: 60

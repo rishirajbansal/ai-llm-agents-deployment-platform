@@ -1,0 +1,4 @@
+# The function itself needs only the standard library and boto3 (in the Lambda runtime).
+boto3==1.44.17
+moto[dynamodb]
+pytest

@@ -1,0 +1,40 @@
+name: AWS credentials + Terraform init
+description: >
+  Assumes an AWS role through GitHub OIDC (no stored keys), installs Terraform and initialises one environment
+  against the S3 state bucket created by infra/bootstrap.
+inputs:
+  role-to-assume:
+    description: Role ARN (vars.AWS_PLAN_ROLE_<ENV> or vars.AWS_DEPLOY_ROLE_<ENV>)
+    required: true
+  environment:
+    description: dev or prod (infra/envs/<environment>)
+    required: true
+  terraform-version:
+    description: Terraform version or constraint (default ~1.16.0 = newest 1.16.x); must be >= the version that last wrote the state
+    default: "~1.16.0"
+  session-name:
+    description: Role session name (shows in CloudTrail)
+    default: github-actions
+runs:
+  using: composite
+  steps:
+    - uses: aws-actions/configure-aws-credentials@v4
+      with:
+        role-to-assume: ${{ inputs.role-to-assume }}
+        role-session-name: ${{ inputs.session-name }}-${{ github.run_id }}
+        aws-region: ${{ env.AWS_REGION }}
+        role-duration-seconds: 3600
+    - uses: hashicorp/setup-terraform@v3
+      with:
+        terraform_version: ${{ inputs.terraform-version }}
+        terraform_wrapper: false # plain stdout, so $(terraform output -raw ...) works
+    - name: terraform init (${{ inputs.environment }})
+      shell: bash
+      run: |
+        test -n "$TF_STATE_BUCKET" || { echo "::error::repository variable TF_STATE_BUCKET is not set (make ci-bootstrap prints it)"; exit 1; }
+        terraform -chdir=infra/envs/${{ inputs.environment }} init -input=false \
+          -backend-config="bucket=$TF_STATE_BUCKET" \
+          -backend-config="key=llm-platform/${{ inputs.environment }}/terraform.tfstate" \
+          -backend-config="region=$AWS_REGION" \
+          -backend-config="encrypt=true" \
+          -backend-config="use_lockfile=true"

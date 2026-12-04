@@ -1,0 +1,45 @@
+{
+  "_about": "Prices and assumptions for cost_model.py. USD, us-east-1, on-demand list prices as of the date below. Check them before relying on the numbers: https://aws.amazon.com/bedrock/pricing/ and https://aws.amazon.com/ec2/pricing/on-demand/",
+  "as_of": "2026-12-03",
+
+  "bedrock_per_million_tokens": {
+    "_about": "Keyed by gateway alias. Same numbers as model_info in gateway/config.yaml.",
+    "fast":           {"model": "Gemma 3 4B",  "input": 0.04, "output": 0.08},
+    "smart":          {"model": "Gemma 3 12B", "input": 0.09, "output": 0.29},
+    "smart-fallback": {"model": "Gemma 3 27B", "input": 0.23, "output": 0.38},
+    "agent":          {"model": "Nova 2 Lite (us. profile)", "input": 0.33, "output": 2.75}
+  },
+
+  "guardrail": {
+    "_about": "Every call through the gateway is checked twice (latest user message, then the answer). Paid policies in infra/modules/guardrail: content filters $0.15 + denied topics $0.15 + sensitive information $0.10 per 1,000 text units; a text unit is up to 1,000 characters. Regex and word filters are free.",
+    "per_text_unit": 0.0004,
+    "text_unit_chars": 1000
+  },
+
+  "vllm": {
+    "_about": "Self-hosted route 'private' (infra/modules/gpu-inference): Qwen3 8B on g6.xlarge (1x L4).",
+    "instance_type": "g6.xlarge",
+    "hourly": 0.8048,
+    "spot_hourly": 0.37,
+    "ebs_hourly": 0.022,
+    "fixed_monthly": 61.7,
+    "_fixed_monthly": "always on: internal ALB $16.4 + ecs/ecs-agent/ecs-telemetry endpoints in 2 AZs $43.8 + ECR/S3 storage $1.5",
+    "min_instances": 1,
+    "latency_slo_p95_s": 10,
+    "utilization_target": 0.6,
+    "_capacity": "capacity per instance = measured requests/s at the highest concurrency whose p95 latency meets the SLO, times utilization_target (headroom for bursts and longer prompts)"
+  },
+
+  "traffic": {
+    "volumes": [10000, 100000, 1000000],
+    "active_hours_per_month": 250,
+    "_active_hours": "Traffic arrives in working hours (MON-FRI 08:45-20:00 = ~250 h, the GPU schedule in dev). Use 730 for round-the-clock traffic.",
+    "peak_to_average": 3,
+    "_peak": "Busiest hour vs the average active hour. GPU capacity is sized for the peak and runs all active hours (no intraday scaling): conservative."
+  },
+
+  "platform_monthly": {
+    "_about": "Shared by every option (gateway Fargate + ALB, RDS, Redis, VPC endpoints; docs/cost-report.md, ~$0.30/hour). Shown separately: it does not change which model is cheaper.",
+    "amount": 220
+  }
+}

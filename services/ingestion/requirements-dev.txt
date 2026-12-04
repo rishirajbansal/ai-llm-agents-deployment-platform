@@ -1,0 +1,4 @@
+-r requirements.txt
+boto3==1.44.17
+moto[s3]
+pytest

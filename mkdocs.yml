@@ -1,0 +1,97 @@
+# Documentation site: `pip install -r docs/requirements.txt && mkdocs serve` (http://127.0.0.1:8000)
+site_name: AI LLM Agents Deployment Platform
+site_description: Production-grade reference platform for LLMs and AI agents on AWS
+docs_dir: docs
+strict: false
+
+theme:
+  name: material
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.indexes
+    - navigation.footer
+    - toc.follow
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.tabs.link
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: blue
+      toggle: { icon: material/weather-night, name: Dark mode }
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: blue
+      toggle: { icon: material/weather-sunny, name: Light mode }
+
+markdown_extensions:
+  - tables
+  - toc:
+      permalink: true
+  - attr_list
+  - md_in_html            # Markdown inside <details markdown="1"> (GitHub renders those too)
+  - admonition
+  - github-callouts       # GitHub "> [!NOTE]" alerts as admonitions (markdown-callouts)
+  - pymdownx.details
+  - pymdownx.tasklist:
+      custom_checkbox: true
+  - pymdownx.highlight
+  - pymdownx.inlinehilite
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+
+validation:
+  links:
+    not_found: warn
+    anchors: warn
+
+nav:
+  - Home: README.md
+  - Design:
+      - Architecture: architecture.md
+      - Architecture explorer: architecture-explorer.html
+      - Security: security.md
+      - Decision records: adr/README.md
+  - Economics and quality:
+      - Cost report: cost-report.md
+      - Evals and red team: evals.md
+      - SLOs and capacity: slos.md
+  - Delivery:
+      - CI/CD: cicd.md
+      - Deliverables guide: deliverables.md
+  - Operations:
+      - Runbooks: runbooks/README.md
+      - Deploy: runbooks/deploy.md
+      - Service down: runbooks/service-down.md
+      - Model calls failing: runbooks/llm-errors.md
+      - Latency and capacity: runbooks/latency-and-capacity.md
+      - Agent and tools: runbooks/agent-tools.md
+      - Prompt-injection alert: runbooks/prompt-injection-alert.md
+      - Guardrail false positives: runbooks/guardrail-blocks.md
+      - Cost spike: runbooks/cost-spike.md
+      - Eval regression: runbooks/eval-regression.md
+      - GPU node not ready: runbooks/gpu-node-not-ready.md
+      - Rotate secrets: runbooks/rotate-secrets.md
+      - Troubleshooting: runbooks/troubleshooting.md
+      - Runbook template: runbooks/template.md
+  - ADRs:
+      - adr/0001-no-nat-vpc-endpoints.md
+      - adr/0002-internal-alb-sse-streaming.md
+      - adr/0003-litellm-gateway-aliases.md
+      - adr/0004-tenant-keys-postgres-redis.md
+      - adr/0005-self-hosted-vllm-on-ecs-ec2.md
+      - adr/0006-agent-hosting-fargate-vs-agentcore.md
+      - adr/0007-security-layers.md
+      - adr/0008-cost-engineering.md
+      - adr/0009-observability-evals-reliability.md
+      - adr/0010-one-platform-module-per-environment.md
+      - adr/0011-cicd-eval-gate-blue-green.md
+      - adr/template.md

@@ -1,0 +1,11 @@
+fastapi==0.165.0
+uvicorn[standard]==0.54.0
+boto3==1.44.17
+pydantic==2.13.5
+# Phase 7: traces to X-Ray through the ADOT collector sidecar (app/tracing.py)
+opentelemetry-sdk==1.45.3
+opentelemetry-exporter-otlp-proto-http==1.45.3
+opentelemetry-instrumentation-fastapi==0.66b3
+opentelemetry-instrumentation-botocore==0.66b3
+opentelemetry-propagator-aws-xray==1.0.2
+opentelemetry-sdk-extension-aws==2.1.0

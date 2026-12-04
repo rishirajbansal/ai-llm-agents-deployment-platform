@@ -1,0 +1,19 @@
+langgraph==1.2.25
+langgraph-checkpoint-postgres==3.2.1
+langchain-core==1.7.7
+langchain-openai==1.7.4
+psycopg[binary]==3.3.9
+psycopg-pool==3.3.3
+fastapi==0.165.0
+uvicorn==0.54.0
+httpx==0.29.0
+pyjwt[crypto]==2.15.1
+boto3==1.44.17
+# Phase 7: traces to X-Ray through the ADOT collector sidecar (app/tracing.py)
+opentelemetry-sdk==1.45.3
+opentelemetry-exporter-otlp-proto-http==1.45.3
+opentelemetry-instrumentation-fastapi==0.66b3
+opentelemetry-instrumentation-httpx==0.66b3
+opentelemetry-instrumentation-botocore==0.66b3
+opentelemetry-propagator-aws-xray==1.0.2
+opentelemetry-sdk-extension-aws==2.1.0

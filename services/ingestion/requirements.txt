@@ -1,0 +1,3 @@
+# boto3 is provided by the Lambda runtime; pinned in requirements-dev.txt for tests only.
+psycopg[binary]==3.3.9
+pypdf==7.2.0

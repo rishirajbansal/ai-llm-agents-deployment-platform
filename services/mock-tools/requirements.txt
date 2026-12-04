@@ -1,0 +1,2 @@
+# Runtime dependencies of the tool Lambdas (boto3 comes with the Lambda runtime). Packaged by make tools-package.
+psycopg[binary]==3.3.9

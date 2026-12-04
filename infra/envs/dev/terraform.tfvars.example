@@ -1,0 +1,17 @@
+# Copy to terraform.tfvars and adjust. terraform.tfvars is git-ignored.
+region   = "us-east-1"
+model_id = "google.gemma-3-12b-it" # Model ID from the Bedrock console
+
+# Optional components (defaults shown). The Makefile reads these two lines too, so set them here, not with -var.
+#
+# Self-hosted vLLM tier (LiteLLM alias "private"). Needs a G-instance vCPU quota of at least 4 (new accounts
+# have 0: request it in Service Quotas first), mirrors an ~11 GB image and downloads the model; adds about
+# $200 a month on the dev schedule. Off: "private" falls back to "fast".
+# enable_gpu_inference = false
+#
+# The same agent on Bedrock AgentCore Runtime, next to the Fargate agent. After a destroy, AgentCore keeps its
+# network interfaces for up to 8 hours, so the VPC can't be deleted until then.
+# enable_agentcore = true
+
+# Alarms (Phase 7): confirm the subscription e-mail AWS sends.
+# alarm_email = "you@example.com"

@@ -1,0 +1,13 @@
+# Copy to terraform.tfvars and adjust (git-ignored). CI passes image tags with -var, so leave them out here.
+region   = "us-east-1"
+model_id = "google.gemma-3-12b-it" # copy the exact ID from the Bedrock console
+
+# Alarms (Phase 7): confirm the subscription e-mail AWS sends.
+alarm_email = "ops@example.com"
+
+# Same AWS account as dev? dev already owns these account-wide settings:
+# create_guardduty_detector         = false
+# manage_bedrock_invocation_logging = false
+
+# Callers outside the VPC that may reach the gateway's internal ALB (VPN, peered VPCs):
+# gateway_extra_client_cidrs = ["10.100.0.0/16"]

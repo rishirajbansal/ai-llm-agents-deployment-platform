@@ -1,0 +1,58 @@
+name: Docs
+
+# Publishes the documentation site (MkDocs Material, docs/ + mkdocs.yml) to GitHub Pages:
+#   https://<owner>.github.io/<repo>/   (the architecture explorer: .../architecture-explorer.html)
+# Runs when the docs change on main, or by hand. ci.yml already checks every pull request with the same
+# strict build, so a broken link never reaches this workflow.
+#
+# One-time setup: repository Settings -> Pages -> Build and deployment -> Source: "GitHub Actions".
+# Pages is free for public repositories; a private repository needs a paid GitHub plan.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/**"
+      - "mkdocs.yml"
+      - ".github/workflows/docs.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One publish at a time; a newer push waits instead of cancelling a deployment halfway.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build site
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: docs/requirements.txt
+      - run: pip install -r docs/requirements.txt
+      - uses: actions/configure-pages@v5
+      - name: mkdocs build --strict
+        run: mkdocs build --strict --site-dir site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    name: Publish to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write    # publish the site
+      id-token: write # Pages verifies the deployment with an OIDC token
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

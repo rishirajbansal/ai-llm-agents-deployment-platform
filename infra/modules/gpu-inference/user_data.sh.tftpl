@@ -1,0 +1,17 @@
+#!/bin/bash
+# Joins the ECS cluster. Runs before the ECS agent starts (cloud-init).
+set -euo pipefail
+
+cat >> /etc/ecs/ecs.config <<CONFIG
+ECS_CLUSTER=${cluster_name}
+ECS_ENABLE_GPU_SUPPORT=true
+ECS_AWSVPC_BLOCK_IMDS=true
+ECS_IMAGE_PULL_BEHAVIOR=prefer-cached
+ECS_CONTAINER_STOP_TIMEOUT=120s
+ECS_ENABLE_SPOT_INSTANCE_DRAINING=true
+ECS_ENGINE_TASK_CLEANUP_WAIT_DURATION=30m
+CONFIG
+
+# Host folder for model weights, shared by the weights-sync and vLLM containers. It survives task restarts
+# on the same instance, so a redeploy doesn't download the weights again.
+mkdir -p ${host_model_dir}

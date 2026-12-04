@@ -1,0 +1,63 @@
+# Terraform
+# Commit .terraform.lock.hcl (pins provider versions and checksums); never the .terraform/ folder.
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+# Keep variable files with real values out of git (commit *.tfvars.example instead)
+*.tfvars
+*.tfvars.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Secrets and local env
+.env
+.env.*
+*.pem
+*.key
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Output of verify/evals/red-team/load-test/benchmark runs: account IDs, URLs and trace ids; the numbers that
+# matter are copied into docs/
+reports/
+
+# Lambda packages built by make (ingestion.zip, mock-tools zip)
+.build/
+build/
+
+# Image tags recorded by make (api-image / gateway-image / agent-image)
+infra/envs/*/images.auto.tfvars
+
+# Phase 8: S3 backend settings (make ci-bootstrap) and the bootstrap stack's own local state
+infra/envs/*/backend.hcl
+infra/bootstrap/terraform.tfstate*
+infra/bootstrap/.terraform/
+
+# MkDocs build output (make docs-build)
+site/
+
+# Scratch space and logs
+tmp/
+*.log

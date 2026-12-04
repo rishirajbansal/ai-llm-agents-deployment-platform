@@ -1,0 +1,185 @@
+# LiteLLM proxy config: one OpenAI-compatible endpoint, callers pick an alias instead of a model ID.
+#
+#   fast    -> Gemma 3 4B         (classification, extraction, routing, short answers)
+#   smart   -> Gemma 3 12B        (reasoning, long answers, agents, code)
+#   private -> Qwen3 8B on vLLM   (self-hosted on GPU in this VPC; infra/modules/gpu-inference)
+#   agent   -> Nova 2 Lite        (tool calling for the Phase 4 support agent; Gemma 3 has no reliable tool use)
+#
+# Tenants call with their own virtual key (team = tenant, with budget and rate limits), see tenants/.
+#
+# Each alias has a fallback model on a different model version, used after retries fail
+# (throttling, 5xx, timeouts). Swap models here without touching any caller.
+#
+# Terraform reads this file to build the task role's IAM policy, so every Bedrock model listed here
+# (and only these) can be invoked. Every Bedrock model needs the bedrock/ prefix (bedrock/converse/<model ID>):
+# LiteLLM uses it to pick the provider, and Terraform only grants IAM access to models that have it.
+# Use the model ID or inference profile ID (us./eu./...) exactly as shown in the Bedrock console.
+#
+# Phase 6: model_info carries the per-token price of every deployment (Bedrock list prices; a chargeback rate for
+# vLLM), so LiteLLM spend, tenant budgets and cost_logger.py all use the same numbers.
+#
+# Phase 5: every call, for every alias (Bedrock and the self-hosted vLLM route alike), passes the Bedrock
+# guardrail before the model sees it and again before the caller sees the answer (see "guardrails" below).
+
+model_list:
+  - model_name: fast
+    litellm_params:
+      model: bedrock/converse/google.gemma-3-4b-it
+      aws_region_name: os.environ/AWS_REGION
+      max_tokens: 1024
+      timeout: 60
+      stream_timeout: 30        # max wait for the first streamed chunk
+    model_info:
+      id: fast-gemma-3-4b
+      input_cost_per_token: 0.00000004    # $0.04 / $0.08 per 1M (Bedrock list price, us-east-1)
+      output_cost_per_token: 0.00000008
+      description: Low latency, low cost
+
+  - model_name: fast-fallback
+    litellm_params:
+      model: bedrock/converse/us.amazon.nova-2-lite-v1:0   # Nova 2 Lite: text chat, other provider than the Gemma primary
+      aws_region_name: os.environ/AWS_REGION
+      max_tokens: 1024
+      timeout: 60
+      stream_timeout: 30
+    model_info:
+      id: fast-fallback-nova-2-lite
+      input_cost_per_token: 0.00000033    # $0.33 / $2.75 per 1M (us. cross-region profile; check the Bedrock pricing page)
+      output_cost_per_token: 0.00000275
+
+  - model_name: smart
+    litellm_params:
+      model: bedrock/converse/google.gemma-3-12b-it
+      aws_region_name: os.environ/AWS_REGION
+      max_tokens: 4096
+      timeout: 240              # below the ALB idle timeout (300 s)
+      stream_timeout: 60
+    model_info:
+      id: smart-gemma-3-12b
+      input_cost_per_token: 0.00000009    # $0.09 / $0.29 per 1M (Bedrock list price, us-east-1)
+      output_cost_per_token: 0.00000029
+      description: Highest quality for reasoning and agents
+
+  - model_name: smart-fallback
+    litellm_params:
+      model: bedrock/converse/google.gemma-3-27b-it
+      aws_region_name: os.environ/AWS_REGION
+      max_tokens: 4096
+      timeout: 240
+      stream_timeout: 60
+    model_info:
+      id: smart-fallback-gemma-3-27b
+      input_cost_per_token: 0.00000023    # $0.23 / $0.38 per 1M (Bedrock list price, us-east-1)
+      output_cost_per_token: 0.00000038
+
+  - model_name: agent
+    litellm_params:
+      model: bedrock/converse/us.amazon.nova-2-lite-v1:0   # supports tools + tool_choice through Converse
+      aws_region_name: os.environ/AWS_REGION
+      max_tokens: 2048
+      temperature: 0.2          # tool selection should be stable, not creative
+      timeout: 120
+      stream_timeout: 60
+    model_info:
+      id: agent-nova-2-lite
+      input_cost_per_token: 0.00000033    # $0.33 / $2.75 per 1M (us. cross-region profile; check the Bedrock pricing page)
+      output_cost_per_token: 0.00000275
+      description: Tool-calling model for agents (services/agent)
+
+  - model_name: private
+    litellm_params:
+      model: hosted_vllm/qwen3-8b             # = --served-model-name in the gpu-inference module
+      api_base: os.environ/VLLM_API_BASE      # internal ALB of the vLLM service, .../v1
+      api_key: os.environ/VLLM_API_KEY        # vLLM --api-key (VLLM_API_KEY), from Secrets Manager
+      max_tokens: 1024
+      timeout: 120
+      stream_timeout: 30
+    model_info:
+      id: private-qwen3-8b-vllm
+      # Not a list price: an internal chargeback rate so tenant budgets and the cost dashboard count GPU usage.
+      # Roughly a g6.xlarge hour (~$0.80) spread over ~1-4M tokens; `make cost-benchmark` recommends a rate
+      # from measured throughput (reports/cost-benchmark-*.md).
+      input_cost_per_token: 0.0000002       # $0.20 / 1M
+      output_cost_per_token: 0.0000008      # $0.80 / 1M
+      description: Self-hosted, data stays on our GPU instances (dev runs it in working hours only)
+
+litellm_settings:
+  callbacks:
+    - tenant_cache.tenant_cache_namespace   # per-tenant cache namespace (tenant_cache.py)
+    - cost_logger.cost_logger               # Phase 6: one llm_cost JSON line per call (tokens, cost, tenant)
+    - otel                                  # Phase 7: spans to the collector sidecar -> X-Ray (OTEL_* env in Terraform)
+  num_retries: 2                # per model, with backoff, before falling back
+  request_timeout: 240
+  drop_params: true             # ignore OpenAI params Bedrock doesn't support instead of failing
+  fallbacks:
+    - fast: [fast-fallback]
+    - smart: [smart-fallback]   # add "fast" at the end to degrade instead of failing during an outage
+    - agent: [smart]            # degrade: Gemma answers in text, but its tool calls are unreliable
+    # Outside working hours the GPU tier is scaled to zero, so "private" is served by Bedrock instead.
+    # Remove this line if "private" must never leave your own GPUs (data residency / contract).
+    - private: [fast]
+  json_logs: true               # one JSON line per log event in CloudWatch
+
+  # Response cache in ElastiCache. Opt-in per request: {"cache": {"use-cache": true}}. Keys are namespaced per
+  # tenant by tenant_cache.py, so tenants never share entries. Exact-match only (same model, messages, params).
+  cache: true
+  cache_params:
+    type: redis
+    host: os.environ/REDIS_HOST
+    port: os.environ/REDIS_PORT
+    password: os.environ/REDIS_PASSWORD
+    ssl: true                   # ElastiCache in-transit encryption
+    mode: default_off
+    ttl: 3600
+    supported_call_types: [acompletion, completion]
+
+router_settings:
+  routing_strategy: simple-shuffle
+  allowed_fails: 3              # failures per minute before a deployment is cooled down
+  cooldown_time: 30
+  # Don't add model_group_alias entries (e.g. gpt-4o-mini: fast): LiteLLM treats them as separate model
+  # groups and the fallbacks above don't apply to them. Callers should send "fast" or "smart".
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY   # admin only; tenants get virtual keys (tenants/tenants.yaml)
+
+  # Virtual keys, teams (= tenants), budgets and spend logs live in RDS Postgres. No database_url here:
+  # LiteLLM builds it from DATABASE_HOST/PORT/NAME/USER/PASSWORD/SSLMODE (set by Terraform) and URL-encodes
+  # (gateway/db_auth.py sets IAM_TOKEN_DB_AUTH=True at start when an RDS IAM token works: it replaces the password)
+  # the password. Prisma migrations run at startup.
+
+  # Shared counters across all gateway tasks: rate limits (rpm/tpm), parallel requests, spend and budget
+  # windows. Without it each task enforces limits on its own, so N tasks allow N x the limit.
+  coordination_redis:
+    host: os.environ/REDIS_HOST
+    port: os.environ/REDIS_PORT
+    password: os.environ/REDIS_PASSWORD
+    ssl: true
+
+  # Fail closed: if Postgres is down, keys can't be checked, so reject requests instead of letting them through.
+  allow_requests_on_db_unavailable: false
+  # Write spend to Postgres in batches (seconds); Redis keeps the live counters between writes.
+  proxy_batch_write_at: 10
+
+# Phase 5: Bedrock Guardrail (infra/modules/guardrail) on input and output of every request.
+#   pre_call:  prompt attacks / denied topics / harmful content are blocked (HTTP 400 "Violated guardrail
+#              policy"); e-mail, phone, name and address are replaced by placeholders before the model call
+#              (mask_request_content); card numbers, SSNs, AWS keys, passwords and LiteLLM keys are blocked.
+#   post_call: the same checks on the answer; PII in answers is masked (mask_response_content).
+# Only the latest user message (pre_call) and the answer (post_call) are checked: with the whole conversation,
+# the prompt-attack filter blocks every agent call on the agent's own system prompt (scripts/guardrail_probe.sh).
+# Instructions hidden in tool results or documents are therefore not scanned on input; the agent's tool argument
+# validation, per-tool IAM, the human approval step and the post_call check on the answer cover that path.
+guardrails:
+  - guardrail_name: bedrock-safety-pii
+    litellm_params:
+      guardrail: bedrock
+      mode: [pre_call, post_call]
+      guardrailIdentifier: os.environ/GUARDRAIL_ID      # set by Terraform (module.guardrail)
+      guardrailVersion: os.environ/GUARDRAIL_VERSION    # pinned version, never DRAFT
+      aws_region_name: os.environ/AWS_REGION
+      mask_request_content: true
+      mask_response_content: true
+      experimental_use_latest_role_message_only: true   # not the system prompt / history / tool results (see above)
+      default_on: true                                  # applies to every key and team; callers can't opt out
+

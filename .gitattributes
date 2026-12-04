@@ -1,0 +1,33 @@
+# Line endings: the repo is edited on Windows but everything runs on Linux (containers, Lambda, CI, EC2).
+# Comments must be on their own lines: git does not allow them after a pattern.
+# Git stores LF; files that are executed or parsed on Linux are always checked out with LF, even on Windows.
+* text=auto
+
+# Executed on Linux: a CRLF here fails with "bash\r: bad interpreter" or "command not found\r"
+*.sh        text eol=lf
+# *.tftpl is rendered into EC2 user data (gpu-inference/user_data.sh.tftpl)
+*.tftpl     text eol=lf
+*.py        text eol=lf
+Dockerfile  text eol=lf
+# Makefile recipe lines are passed to bash as they are
+Makefile    text eol=lf
+
+# Parsed on Linux; LF keeps diffs and generated hashes identical on every OS
+*.tf        text eol=lf
+*.hcl       text eol=lf
+*.yml       text eol=lf
+*.yaml      text eol=lf
+*.json      text eol=lf
+*.toml      text eol=lf
+*.js        text eol=lf
+
+# Binary: never touch line endings, never show a text diff (screenshots and demo assets)
+*.png       binary
+*.jpg       binary
+*.jpeg      binary
+*.gif       binary
+*.webp      binary
+*.ico       binary
+*.pdf       binary
+*.zip       binary
+*.mp4       binary

@@ -1,0 +1,7 @@
+# Lint config for CI (.github/workflows/ci.yml): real bugs only (syntax errors, undefined names, unused imports,
+# shadowed redefinitions), not style.
+target-version = "py312"
+extend-exclude = ["tmp", "reports", "infra/envs/*/.build", "build"]
+
+[lint]
+select = ["E9", "F"]

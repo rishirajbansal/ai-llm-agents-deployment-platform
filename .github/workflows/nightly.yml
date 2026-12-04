@@ -1,0 +1,132 @@
+name: Nightly
+
+# Every night (and on demand), for environments that are running:
+#   - drift: terraform plan -refresh-only; changes made outside Terraform open (or update) a GitHub issue
+#   - full agent eval suite + red team against dev, through the same gate as a release
+#   - cost report of the last day (per tenant, per model)
+# Off until the repository variable NIGHTLY_ENABLED = true. An environment that isn't deployed is skipped.
+on:
+  schedule:
+    - cron: "37 20 * * *" # 02:07 IST, off the busy top of the hour
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+  issues: write # drift issues
+
+env:
+  AWS_REGION: ${{ vars.AWS_REGION }}
+  REGION: ${{ vars.AWS_REGION }}
+  TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+  TF_IN_AUTOMATION: "true"
+  TF_VERSION: ${{ vars.TF_VERSION || '~1.16.0' }}
+  TF_VAR_enable_gpu_inference: ${{ vars.ENABLE_GPU_INFERENCE || 'false' }}
+  TF_VAR_alarm_email: ${{ vars.ALARM_EMAIL || '' }}
+
+jobs:
+  drift:
+    name: Drift (${{ matrix.env }})
+    if: vars.NIGHTLY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        env: [dev, prod]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Skip prod until it is enabled
+        id: gate
+        run: |
+          if [ "${{ matrix.env }}" = prod ] && [ "${{ vars.PROD_ENABLED }}" != "true" ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: ./.github/actions/aws-terraform
+        if: steps.gate.outputs.skip != 'true'
+        with:
+          role-to-assume: ${{ matrix.env == 'prod' && vars.AWS_PLAN_ROLE_PROD || vars.AWS_PLAN_ROLE_DEV }}
+          environment: ${{ matrix.env }}
+          terraform-version: ${{ env.TF_VERSION }}
+          session-name: drift-${{ matrix.env }}
+      - name: Refresh-only plan
+        if: steps.gate.outputs.skip != 'true'
+        id: plan
+        run: |
+          TF="terraform -chdir=infra/envs/${{ matrix.env }}"
+          if [ -z "$($TF state list 2>/dev/null | head -1)" ]; then echo "not deployed"; echo "drift=none" >> "$GITHUB_OUTPUT"; exit 0; fi
+          make ingestion-package tools-package ENV=${{ matrix.env }} >/dev/null
+          VARS=$(ENV=${{ matrix.env }} PLACEHOLDER=plan-only scripts/ci/current_tags.sh)
+          set +e
+          $TF plan -refresh-only -detailed-exitcode -input=false -lock-timeout=5m -no-color \
+            -var otel_collector_tag=${{ vars.OTEL_VERSION || 'v0.47.0' }} $VARS > drift.txt 2>&1
+          rc=$?
+          set -e
+          tail -40 drift.txt
+          case $rc in
+            0) echo "drift=none" >> "$GITHUB_OUTPUT" ;;
+            2) echo "drift=found" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::plan failed"; exit 1 ;;
+          esac
+      - name: Open or update the drift issue
+        if: steps.plan.outputs.drift == 'found'
+        uses: actions/github-script@v7
+        env:
+          ENV_NAME: ${{ matrix.env }}
+        with:
+          script: |
+            const fs = require('fs');
+            const env = process.env.ENV_NAME;
+            let plan = fs.readFileSync('drift.txt', 'utf8');
+            if (plan.length > 60000) plan = plan.slice(-60000);
+            const title = `Drift in ${env}: AWS differs from Terraform`;
+            const body = `Changes made outside Terraform in \`${env}\` (refresh-only plan, run ${context.runId}).\n\n` +
+              `Either apply them in code, or run the deploy workflow to put AWS back to the code.\n\n` +
+              `<details><summary>Plan</summary>\n\n\`\`\`\n${plan}\n\`\`\`\n</details>`;
+            const { owner, repo } = context.repo;
+            const open = await github.rest.issues.listForRepo({ owner, repo, state: 'open', labels: 'drift' });
+            const same = open.data.find(i => i.title === title);
+            if (same) await github.rest.issues.createComment({ owner, repo, issue_number: same.number, body });
+            else await github.rest.issues.create({ owner, repo, title, body, labels: ['drift'] });
+
+  quality:
+    name: Evals + red team + cost report (dev)
+    if: vars.NIGHTLY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    environment: dev
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install pyyaml boto3
+      - uses: ./.github/actions/aws-terraform
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_DEV }}
+          environment: dev
+          terraform-version: ${{ env.TF_VERSION }}
+          session-name: nightly
+      - name: Is dev deployed?
+        id: up
+        run: |
+          if [ -n "$(terraform -chdir=infra/envs/dev output -raw api_url 2>/dev/null)" ]; then echo "up=true" >> "$GITHUB_OUTPUT"
+          else echo "dev is not deployed: nothing to evaluate"; fi
+      - name: Agent evals (all cases, LLM judge on)
+        if: steps.up.outputs.up == 'true'
+        run: ENV=dev JUDGE=1 scripts/run_evals.sh || true
+      - name: Red team
+        if: steps.up.outputs.up == 'true'
+        run: ENV=dev scripts/run_redteam.sh || true
+      - name: Gate
+        if: steps.up.outputs.up == 'true'
+        run: |
+          EV=$(ls -t reports/eval-*.json 2>/dev/null | head -1)
+          RT=$(ls -t reports/redteam-*.json 2>/dev/null | head -1)
+          python3 evals/gate.py ${EV:+--evals "$EV"} ${RT:+--redteam "$RT"}
+      - name: Cost report (last day)
+        if: always() && steps.up.outputs.up == 'true'
+        run: ENV=dev DAYS=1 scripts/cost_report.sh || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nightly-${{ github.run_id }}
+          path: reports/
+          retention-days: 30
