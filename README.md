@@ -1,4 +1,6 @@
-# AI LLM Agents Deployment Platform on AWS
+# From AI Demo to Production
+
+### A secure, cost-controlled LLM and AI agent platform on AWS
 
 [![CI](https://github.com/rishirajbansal/ai-llm-agents-deployment-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/rishirajbansal/ai-llm-agents-deployment-platform/actions/workflows/ci.yml)
 [![Infra plan](https://github.com/rishirajbansal/ai-llm-agents-deployment-platform/actions/workflows/infra.yml/badge.svg)](https://github.com/rishirajbansal/ai-llm-agents-deployment-platform/actions/workflows/infra.yml)
@@ -41,6 +43,7 @@ at any time, and every number in this README was measured on the running platfor
 
 ## Contents
 
+- [Project summary](#project-summary)
 - [Business uses](#business-uses)
 - [Why this project exists](#why-this-project-exists)
 - [Results at a glance](#results-at-a-glance)
@@ -64,6 +67,14 @@ at any time, and every number in this README was measured on the running platfor
 - [License](#license)
 
 ---
+
+## Project summary
+
+A complete, open-source platform for running large language models and AI agents in production on AWS. It gives
+every team and application one secure, metered door to AI models, an AI agent that can look up data and draft
+actions under human approval, answers grounded in company documents, and an optional private model for data that
+must stay in-house. Everything is built as code with Terraform, released through a pipeline that blocks any
+version failing quality or attack tests, and monitored with traces, alarms and runbooks from day one.
 
 ## Business uses
 

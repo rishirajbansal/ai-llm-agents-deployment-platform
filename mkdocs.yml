@@ -1,5 +1,5 @@
 # Documentation site: `pip install -r docs/requirements.txt && mkdocs serve` (http://127.0.0.1:8000)
-site_name: AI LLM Agents Deployment Platform
+site_name: From AI Demo to Production
 site_description: Production-grade reference platform for LLMs and AI agents on AWS
 docs_dir: docs
 strict: false
