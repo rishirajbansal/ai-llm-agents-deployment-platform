@@ -1,6 +1,6 @@
-# From AI Demo to Production
+# Ground-Up AI Platform
 
-### A secure, cost-controlled LLM and AI agent platform on AWS
+### Secure, cost-controlled infrastructure for LLMs and AI agents on AWS, from architecture to production
 
 [![CI](https://github.com/rishirajbansal/ai-llm-agents-deployment-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/rishirajbansal/ai-llm-agents-deployment-platform/actions/workflows/ci.yml)
 [![Infra plan](https://github.com/rishirajbansal/ai-llm-agents-deployment-platform/actions/workflows/infra.yml/badge.svg)](https://github.com/rishirajbansal/ai-llm-agents-deployment-platform/actions/workflows/infra.yml)
