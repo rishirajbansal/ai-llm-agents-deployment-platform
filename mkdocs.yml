@@ -1,11 +1,13 @@
 # Documentation site: `pip install -r docs/requirements.txt && mkdocs serve` (http://127.0.0.1:8000)
 site_name: Ground-Up AI Platform
 site_description: Production-grade reference platform for LLMs and AI agents on AWS
+site_url: https://rishirajbansal.github.io/ai-llm-agents-deployment-platform/
 docs_dir: docs
 strict: false
 
 theme:
   name: material
+  custom_dir: overrides
   features:
     - navigation.tabs
     - navigation.sections
